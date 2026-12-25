@@ -1,0 +1,63 @@
+"""Unit tests — run without coinbase-agentkit and without network (qedfy-mcp is faked)."""
+import sys, types, json, os
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+
+
+def _fake_client(verdict="ALLOW"):
+    m = types.ModuleType("qedfy_mcp.client")
+    m.status = lambda: {"open": True}
+    m.check = lambda body, *a, **k: {"verdict": verdict,
+                                     "receipt_sha256": "9c0941577f4cdeb719e5d4f857b31c560611aa98d30aea97da359872d0ee0d9e",
+                                     "result": {"verdict": verdict}}
+    pkg = types.ModuleType("qedfy_mcp"); pkg.client = m
+    sys.modules["qedfy_mcp"] = pkg
+    sys.modules["qedfy_mcp.client"] = m
+    return m
+
+
+def test_import_and_factory():
+    from qedfy_agentkit import qedfy_action_provider, QedfyActionProvider
+    p = qedfy_action_provider()
+    assert isinstance(p, QedfyActionProvider)
+
+
+def test_supports_only_base_mainnet():
+    from qedfy_agentkit import qedfy_action_provider
+    p = qedfy_action_provider()
+    class N: protocol_family = "evm"; chain_id = "8453"
+    class O: protocol_family = "evm"; chain_id = "1"
+    assert p.supports_network(N()) is True
+    assert p.supports_network(O()) is False
+
+
+def test_allow_check():
+    _fake_client("ALLOW")
+    from qedfy_agentkit import qedfy_action_provider
+    p = qedfy_action_provider()
+    out = json.loads(p.qedfy_preflight_check({"reserve": 100, "floor": 10, "scenarios": [[20, -5, 30]]}))
+    assert out["verdict"] == "ALLOW" and out["safe_to_execute"] is True
+    assert out["receipt_sha256"].startswith("9c0941")
+
+
+def test_block_check():
+    _fake_client("BLOCK")
+    from qedfy_agentkit import qedfy_action_provider
+    p = qedfy_action_provider()
+    out = json.loads(p.qedfy_preflight_check({"reserve": 5, "floor": 10, "scenarios": [[-100]]}))
+    assert out["verdict"] == "BLOCK" and out["safe_to_execute"] is False
+
+
+def test_status():
+    _fake_client()
+    from qedfy_agentkit import qedfy_action_provider
+    p = qedfy_action_provider()
+    out = json.loads(p.qedfy_status({}))
+    assert out["open"] is True and out["price_usdc"] == "0.25"
+
+
+if __name__ == "__main__":
+    n = 0
+    for name, fn in sorted(globals().items()):
+        if name.startswith("test_") and callable(fn):
+            fn(); print("  ok ", name); n += 1
+    print(f"ALL PASS: {n} ok")

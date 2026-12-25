@@ -1,0 +1,27 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "qedfy-agentkit"
+version = "0.1.1"
+description = "QEDFY ActionProvider for Coinbase AgentKit: pre-execution ALLOW/BLOCK treasury check with an Ed25519 TDX receipt, pay-per-call over x402 (0.25 USDC on Base)."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [{ name = "QEDFY" }]
+keywords = ["agentkit", "x402", "base", "usdc", "ai-agents", "treasury", "pre-execution", "tdx"]
+dependencies = ["qedfy-mcp>=0.1.8", "pydantic>=2"]
+
+[project.optional-dependencies]
+agentkit = ["coinbase-agentkit>=0.9"]
+
+[project.urls]
+Homepage = "https://qedfy.com"
+Documentation = "https://qedfy.com/llms.txt"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/qedfy_agentkit"]
+
+[tool.hatch.build.targets.sdist]
+exclude = ["*.internal.*", "NOTES*.md"]
