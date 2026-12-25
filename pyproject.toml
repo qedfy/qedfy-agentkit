@@ -17,6 +17,9 @@ dependencies = ["qedfy-mcp>=0.1.8", "pydantic>=2"]
 agentkit = ["coinbase-agentkit>=0.9"]
 
 [project.urls]
+Repository = "https://github.com/qedfy/qedfy-agentkit"
+Security = "https://qedfy.com/.well-known/security.txt"
+Verify = "https://qedfy.com/.well-known/trust-proofs.json"
 Homepage = "https://qedfy.com"
 Documentation = "https://qedfy.com/llms.txt"
 
