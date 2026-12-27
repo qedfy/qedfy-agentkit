@@ -5,8 +5,10 @@ before a payout, the agent asks QEDFY for an ALLOW/BLOCK verdict backed by a 332
 Ed25519 receipt (M4CALL01) signed inside an Intel TDX enclave. Pay-per-call over x402
 (0.25 USDC on Base). No account, no API key, no KYC. QEDFY never stores the agent's data.
 
-Payment in v0.1 reuses the audited `qedfy-mcp` client, which signs the x402 payment
-(EIP-3009 USDC) from a self-custody payer key given via env:
+Payment reuses the audited `qedfy-mcp` client (>= 0.1.10), which signs the x402 payment
+(EIP-3009 USDC) ONCE from a self-custody payer key and pays the enclave directly. If the node is
+settling or briefly unavailable, the signed payment is kept and the next call with the same input
+re-sends the same signature, never a new one. Payer key via env:
     QEDFY_AGENT_PRIVATE_KEY=0x...        (or)
     QEDFY_AGENT_KEY_FILE=/path/to/hex.key
 A CDP-managed-wallet payment path (sign via the AgentKit WalletProvider) is on the roadmap.
@@ -49,6 +51,13 @@ class ReserveFloorArgs(BaseModel):
     scenarios: list[list[int]] = Field(..., description="List of outflow/inflow scenarios to test, each a list of signed deltas.")
 
 
+class MaxSafePayoutArgs(BaseModel):
+    """Largest single payout that keeps the reserve at or above its floor (local, free)."""
+    reserve: int = Field(..., description="Current reserve/balance in atomic units (USDC_micro: 1 USDC = 1_000_000).")
+    floor: int = Field(..., description="Minimum reserve that must always hold, same unit.")
+    other_outflows: list[int] = Field(default_factory=list, description="Other planned outflows before this payout (inflows negative), same unit.")
+
+
 class QedfyActionProvider(ActionProvider):
     """QEDFY pre-execution verification actions for AgentKit agents on Base."""
 
@@ -69,6 +78,23 @@ class QedfyActionProvider(ActionProvider):
             return json.dumps({"open": s.get("open"), "service": "QEDFY", "price_usdc": PRICE_USDC})
         except Exception as e:  # noqa: BLE001
             return f"QEDFY status unavailable: {e}"
+
+    # --- free, local: largest payout that keeps the floor ---
+    @create_action(
+        name="qedfy_max_safe_payout",
+        description="Free and local, no payment and no network call. Returns the largest single payout that keeps "
+                    "the reserve at or above its floor (atomic units). Plain arithmetic, not a signed verdict; "
+                    "use qedfy_preflight_check for a signed ALLOW/BLOCK.",
+        schema=MaxSafePayoutArgs,
+    )
+    def qedfy_max_safe_payout(self, args: dict[str, Any]) -> str:
+        try:
+            import qedfy_mcp.client as C
+            a = args if isinstance(args, dict) else args.model_dump()
+            r = C.max_safe_payout(int(a["reserve"]), int(a["floor"]), list(a.get("other_outflows") or []))
+            return json.dumps({"max_safe_payout": r["max_safe_payout"], "signed": False, "charged": False})
+        except Exception as e:  # noqa: BLE001
+            return f"QEDFY max safe payout failed: {e}"
 
     # --- paid: pre-execution verdict + signed receipt ---
     @create_action(
@@ -94,11 +120,25 @@ class QedfyActionProvider(ActionProvider):
         }, separators=(",", ":")).encode()
         try:
             r = C.check(body)
-        except Exception as e:  # noqa: BLE001  (QedfyError etc. — nothing is charged on failure)
-            return f"QEDFY check failed, no charge: {e}"
+        except Exception as e:  # noqa: BLE001
+            return json.dumps({
+                "safe_to_execute": False,
+                "error": f"QEDFY check failed: {e}",
+                "note": "If a payment was already signed it is kept: calling qedfy_preflight_check again with the "
+                        "same input re-sends the same signature and cannot charge twice. Do not execute the payout.",
+            })
+        if r.get("pending"):
+            return json.dumps({
+                "safe_to_execute": False,
+                "payment_state": "pending",
+                "status": r.get("status"),
+                "note": "Payment signed once and kept. Call qedfy_preflight_check again with the SAME input: it re-sends "
+                        "the same signature, never a new one. Do not execute the payout until you get ALLOW.",
+            })
         verdict = r.get("verdict") or (r.get("result") or {}).get("verdict")
         if verdict is None:
-            return f"QEDFY returned no verdict: {json.dumps(r)[:300]}"
+            return json.dumps({"safe_to_execute": False, "error": "QEDFY returned no verdict",
+                               "detail": json.dumps(r)[:300]})
         return json.dumps({
             "verdict": verdict,
             "safe_to_execute": verdict == "ALLOW",

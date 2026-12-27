@@ -1,5 +1,7 @@
 # qedfy-agentkit
 
+[![PyPI](https://img.shields.io/pypi/v/qedfy-agentkit)](https://pypi.org/project/qedfy-agentkit/) [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/qedfy/qedfy-agentkit)
+
 A **Coinbase AgentKit ActionProvider** that gives any money-moving agent on Base a
 pre-execution safety check: before a payout, the agent asks **QEDFY** for an
 **ALLOW / BLOCK** verdict backed by a 332-byte **Ed25519 receipt (M4CALL01)** signed
@@ -17,9 +19,9 @@ This is a voluntary, opt-in integration. Nothing is embedded in your agent witho
 pip install "qedfy-agentkit[agentkit]"
 ```
 
-## Payer key (v0.1)
+## Payer key
 
-Payment reuses the audited `qedfy-mcp` client, which signs the x402 payment (EIP-3009 USDC)
+Payment reuses the audited `qedfy-mcp` client (>= 0.1.10), which signs the x402 payment (EIP-3009 USDC)
 from a self-custody payer wallet you provide via env — a wallet holding USDC on Base:
 
 ```
@@ -28,6 +30,10 @@ export QEDFY_AGENT_KEY_FILE=/path/to/hex.key
 ```
 
 A CDP-managed-wallet path (signing via the AgentKit `WalletProvider`) is on the roadmap.
+
+**Signed once, never twice.** The payment goes straight to the QEDFY enclave and is signed once. If the node is still settling
+or briefly unavailable, the result says `payment_state: pending`; call `qedfy_preflight_check` again with the same input —
+it re-sends the same signature and cannot charge twice.
 
 ## Use
 
@@ -38,7 +44,7 @@ from qedfy_agentkit import qedfy_action_provider
 agent_kit = AgentKit(AgentKitConfig(
     wallet_provider=your_wallet_provider,       # funded Base wallet
     action_providers=[
-        qedfy_action_provider(),                # adds qedfy_status + qedfy_preflight_check
+        qedfy_action_provider(),                # adds qedfy_status, qedfy_max_safe_payout, qedfy_preflight_check
         # ...your other providers
     ],
 ))
@@ -49,6 +55,7 @@ agent_kit = AgentKit(AgentKitConfig(
 | Action | Cost | What it does |
 |---|---|---|
 | `qedfy_status` | free | Is the service live? Returns open/paused + price. |
+| `qedfy_max_safe_payout` | free, local | Largest payout that keeps `reserve - payout >= floor` (arithmetic, not a signed verdict). |
 | `qedfy_preflight_check` | 0.25 USDC | ALLOW/BLOCK that a reserve stays above its floor across given scenarios, with a signed receipt. **BLOCK = do not execute the payout.** |
 
 `qedfy_preflight_check` arguments: `reserve` (int), `floor` (int), `scenarios` (list of signed-delta lists),
