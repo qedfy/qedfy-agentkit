@@ -1,6 +1,6 @@
 # qedfy-agentkit
 
-[![PyPI](https://img.shields.io/pypi/v/qedfy-agentkit)](https://pypi.org/project/qedfy-agentkit/) [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/qedfy/qedfy-agentkit)
+[![PyPI](https://img.shields.io/pypi/v/qedfy-agentkit)](https://pypi.org/project/qedfy-agentkit/) [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/qedfy/qedfy-agentkit) [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/qedfy/qedfy-agentkit/badge)](https://scorecard.dev/viewer/?uri=github.com/qedfy/qedfy-agentkit)
 
 A **Coinbase AgentKit ActionProvider** that gives any money-moving agent on Base a
 pre-execution safety check: before a payout, the agent asks **QEDFY** for an
