@@ -2,6 +2,8 @@
 
 [![PyPI](https://img.shields.io/pypi/v/qedfy-agentkit)](https://pypi.org/project/qedfy-agentkit/) [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/qedfy/qedfy-agentkit) [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/qedfy/qedfy-agentkit/badge)](https://scorecard.dev/viewer/?uri=github.com/qedfy/qedfy-agentkit)
 
+⭐ **If QEDFY is useful to you, please star this repository** — it helps other agent builders find it. Try a receipt check in your browser: https://qedfy.com/verify.html
+
 A **Coinbase AgentKit ActionProvider** that gives any money-moving agent on Base a
 pre-execution safety check: before a payout, the agent asks **QEDFY** for an
 **ALLOW / BLOCK** verdict backed by a 332-byte **Ed25519 receipt (M4CALL01)** signed
@@ -69,5 +71,12 @@ private strategy.
 
 ## Links
 
-- Service: https://api.qedfy.com · Docs: https://qedfy.com/llms.txt
+- Service: https://qedfy.com · Docs for agents: https://qedfy.com/llms.txt · Paid calls: the Intel TDX enclave `https://p8090.m357.opf-mainnet-rofl-35.rofl.app`
 - Verify a receipt: `@qedfy/verify` (JSR) / `qedfy-verify` (PyPI)
+
+## Documentation
+
+- [FAQ](docs/FAQ.md) — what QEDFY checks, price, verdicts, receipts, “signed once, never twice”
+- [API reference](docs/API.md) — every exported function, type and option
+- [Troubleshooting](docs/TROUBLESHOOTING.md) — every error message and what to do
+- Spec for agents: https://qedfy.com/llms-full.txt · OpenAPI: https://qedfy.com/openapi.json
